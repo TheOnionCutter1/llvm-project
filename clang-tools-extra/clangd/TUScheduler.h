@@ -162,9 +162,12 @@ public:
   /// Called on the AST that was built for emitting the preamble. The built AST
   /// contains only AST nodes from the #include directives at the start of the
   /// file. AST node in the current file should be observed on onMainAST call.
+  /// CommandIsReliable is true when the compile command was provided directly,
+  /// rather than inferred or synthesized as a fallback.
   virtual void
   onPreambleAST(PathRef Path, llvm::StringRef Version, CapturedASTCtx Ctx,
-                std::shared_ptr<const include_cleaner::PragmaIncludes>) {}
+                std::shared_ptr<const include_cleaner::PragmaIncludes>,
+                bool CommandIsReliable) {}
   /// The argument function is run under the critical section guarding against
   /// races when closing the files.
   using PublishFn = llvm::function_ref<void(llvm::function_ref<void()>)>;
@@ -188,7 +191,9 @@ public:
   /// This guarantees that clients will see results in the correct sequence if
   /// the file is concurrently closed and/or reopened. (The lambda passed to
   /// Publish() may never run in this case).
-  virtual void onMainAST(PathRef Path, ParsedAST &AST, PublishFn Publish) {}
+  /// CommandIsReliable has the same meaning as in onPreambleAST.
+  virtual void onMainAST(PathRef Path, ParsedAST &AST, PublishFn Publish,
+                         bool CommandIsReliable) {}
 
   /// Called whenever the AST fails to build. \p Diags will have the diagnostics
   /// that led to failure.

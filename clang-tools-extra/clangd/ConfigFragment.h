@@ -189,6 +189,9 @@ struct Fragment {
     /// This is checked for translation units only, not headers they include.
     /// Legal values are "Build" or "Skip".
     std::optional<Located<std::string>> Background;
+    /// Whether open source files with an inferred or fallback compile command
+    /// contribute to the dynamic index. Legal values are "Build" or "Skip".
+    std::optional<Located<std::string>> UnlistedSources;
     /// An external index uses data source outside of clangd itself. This is
     /// usually prepared using clangd-indexer.
     /// Exactly one source (File/Server) should be configured.

@@ -75,6 +75,7 @@ struct Config {
   } CompileFlags;
 
   enum class BackgroundPolicy { Build, Skip };
+  enum class UnlistedSourcesPolicy { Build, Skip };
   /// Describes an external index configuration.
   struct ExternalIndexSpec {
     enum { None, File, Server } Kind = None;
@@ -90,6 +91,9 @@ struct Config {
   struct {
     /// Whether this TU should be background-indexed.
     BackgroundPolicy Background = BackgroundPolicy::Build;
+    /// Whether open source files with an inferred or fallback compile command
+    /// should be included in the dynamic index.
+    UnlistedSourcesPolicy UnlistedSources = UnlistedSourcesPolicy::Build;
     ExternalIndexSpec External;
     bool StandardLibrary = true;
   } Index;

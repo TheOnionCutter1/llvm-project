@@ -395,6 +395,11 @@ TEST(FileIndexTest, Refs) {
                              fileURI("unittest:///test.cc")),
                        AllOf(refRange(MainCode.range("foo")),
                              fileURI("unittest:///test2.cc"))}));
+
+  Index.removeMain(testPath(Test.Filename));
+  EXPECT_THAT(getRefs(Index, Foo.ID),
+              refsAre({AllOf(refRange(MainCode.range("foo")),
+                             fileURI("unittest:///test2.cc"))}));
 }
 
 TEST(FileIndexTest, MacroRefs) {

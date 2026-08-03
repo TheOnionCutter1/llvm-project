@@ -77,7 +77,8 @@ struct UpdateIndexCallbacks : public ParsingCallbacks {
 
   void onPreambleAST(
       PathRef Path, llvm::StringRef Version, CapturedASTCtx ASTCtx,
-      std::shared_ptr<const include_cleaner::PragmaIncludes> PI) override {
+      std::shared_ptr<const include_cleaner::PragmaIncludes> PI,
+      bool CommandIsReliable) override {
 
     if (!FIndex)
       return;
@@ -86,6 +87,9 @@ struct UpdateIndexCallbacks : public ParsingCallbacks {
     auto &CI = ASTCtx.getCompilerInvocation();
     if (auto Loc = Stdlib->add(CI.getLangOpts(), PP.getHeaderSearchInfo()))
       indexStdlib(CI, std::move(*Loc));
+
+    if (!shouldIndex(Path, CI.getLangOpts(), CommandIsReliable))
+      return;
 
     // FIndex outlives the UpdateIndexCallbacks.
     auto Task = [FIndex(FIndex), Path(Path.str()), Version(Version.str()),
@@ -132,9 +136,14 @@ struct UpdateIndexCallbacks : public ParsingCallbacks {
       Task();
   }
 
-  void onMainAST(PathRef Path, ParsedAST &AST, PublishFn Publish) override {
-    if (FIndex)
-      FIndex->updateMain(Path, AST);
+  void onMainAST(PathRef Path, ParsedAST &AST, PublishFn Publish,
+                 bool CommandIsReliable) override {
+    if (FIndex) {
+      if (shouldIndex(Path, AST.getLangOpts(), CommandIsReliable))
+        FIndex->updateMain(Path, AST);
+      else
+        FIndex->removeMain(Path);
+    }
 
     if (ServerCallbacks)
       Publish([&]() {
@@ -145,6 +154,13 @@ struct UpdateIndexCallbacks : public ParsingCallbacks {
                                                   getInactiveRegions(AST));
         }
       });
+  }
+
+  static bool shouldIndex(PathRef Path, const LangOptions &LangOpts,
+                          bool CommandIsReliable) {
+    return Config::current().Index.UnlistedSources ==
+               Config::UnlistedSourcesPolicy::Build ||
+           CommandIsReliable || isHeaderFile(Path, LangOpts);
   }
 
   void onFailedAST(PathRef Path, llvm::StringRef Version,

@@ -62,6 +62,7 @@ CompileFlags:
 ---
 Index:
   Background: Skip
+  UnlistedSources: Skip
 ---
 Diagnostics:
   ClangTidy:
@@ -81,6 +82,8 @@ Diagnostics:
 
   ASSERT_TRUE(Results[2].Index.Background);
   EXPECT_EQ("Skip", **Results[2].Index.Background);
+  ASSERT_TRUE(Results[2].Index.UnlistedSources);
+  EXPECT_EQ("Skip", **Results[2].Index.UnlistedSources);
   EXPECT_THAT(Results[3].Diagnostics.ClangTidy.CheckOptions,
               ElementsAre(PairVal("example-check.ExampleOption", "0")));
   EXPECT_TRUE(Results[3].Diagnostics.UnusedIncludes);

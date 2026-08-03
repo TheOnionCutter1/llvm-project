@@ -174,18 +174,28 @@ TEST_F(ConfigCompileTests, CompilationDatabase) {
 
 TEST_F(ConfigCompileTests, Index) {
   Frag.Index.Background.emplace("Skip");
+  Frag.Index.UnlistedSources.emplace("Skip");
   EXPECT_TRUE(compileAndApply());
   EXPECT_EQ(Conf.Index.Background, Config::BackgroundPolicy::Skip);
+  EXPECT_EQ(Conf.Index.UnlistedSources,
+            Config::UnlistedSourcesPolicy::Skip);
 
   Frag = {};
   Frag.Index.Background.emplace("Foo");
+  Frag.Index.UnlistedSources.emplace("Foo");
   EXPECT_TRUE(compileAndApply());
   EXPECT_EQ(Conf.Index.Background, Config::BackgroundPolicy::Build)
       << "by default";
+  EXPECT_EQ(Conf.Index.UnlistedSources,
+            Config::UnlistedSourcesPolicy::Build)
+      << "by default";
   EXPECT_THAT(
       Diags.Diagnostics,
-      ElementsAre(diagMessage(
-          "Invalid Background value 'Foo'. Valid values are Build, Skip.")));
+      UnorderedElementsAre(
+          diagMessage(
+              "Invalid Background value 'Foo'. Valid values are Build, Skip."),
+          diagMessage("Invalid UnlistedSources value 'Foo'. Valid values are "
+                      "Build, Skip.")));
 }
 
 TEST_F(ConfigCompileTests, PathSpecMatch) {

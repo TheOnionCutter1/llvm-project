@@ -1090,7 +1090,8 @@ void PreambleThread::build(Request Req) {
       [&](CapturedASTCtx ASTCtx,
           std::shared_ptr<const include_cleaner::PragmaIncludes> PI) {
         Callbacks.onPreambleAST(FileName, Inputs.Version, std::move(ASTCtx),
-                                std::move(PI));
+                                std::move(PI),
+                                isReliable(Inputs.CompileCommand));
       },
       &Stats);
   if (!LatestBuild)
@@ -1248,7 +1249,8 @@ void ASTWorker::generateDiagnostics(
   };
   if (*AST) {
     trace::Span Span("Running main AST callback");
-    Callbacks.onMainAST(FileName, **AST, RunPublish);
+    Callbacks.onMainAST(FileName, **AST, RunPublish,
+                        isReliable(Inputs.CompileCommand));
     updateASTSignals(**AST);
   } else {
     // Failed to build the AST, at least report diagnostics from the

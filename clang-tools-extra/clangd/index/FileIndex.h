@@ -122,9 +122,16 @@ public:
   /// `indexMainDecls`.
   void updateMain(PathRef Path, ParsedAST &AST);
 
+  /// Remove symbols and references previously indexed from main file \p Path.
+  void removeMain(PathRef Path);
+
   void profile(MemoryTree &MT) const;
 
 private:
+  /// Rebuilds the combined main-file index from the latest per-file slabs.
+  /// Concurrent rebuilds may finish out of order, so only the newest result is
+  /// installed.
+  void rebuildMainIndex();
   // Contains information from each file's preamble only. Symbols and relations
   // are sharded per declaration file to deduplicate multiple symbols and reduce
   // memory usage.

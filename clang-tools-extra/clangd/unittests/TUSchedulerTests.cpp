@@ -125,7 +125,8 @@ protected:
   static std::unique_ptr<ParsingCallbacks> captureDiags() {
     class CaptureDiags : public ParsingCallbacks {
     public:
-      void onMainAST(PathRef File, ParsedAST &AST, PublishFn Publish) override {
+      void onMainAST(PathRef File, ParsedAST &AST, PublishFn Publish,
+                     bool CommandIsReliable) override {
         reportDiagnostics(File, AST.getDiagnostics(), Publish);
       }
 
@@ -1136,7 +1137,8 @@ TEST_F(TUSchedulerTests, AsyncPreambleThread) {
         : BlockVersion(BlockVersion), N(N) {}
     void onPreambleAST(
         PathRef Path, llvm::StringRef Version, CapturedASTCtx,
-        std::shared_ptr<const include_cleaner::PragmaIncludes>) override {
+        std::shared_ptr<const include_cleaner::PragmaIncludes>,
+        bool CommandIsReliable) override {
       if (Version == BlockVersion)
         N.wait();
     }
@@ -1215,14 +1217,16 @@ TEST_F(TUSchedulerTests, PublishWithStalePreamble) {
 
     void onPreambleAST(
         PathRef Path, llvm::StringRef Version, CapturedASTCtx,
-        std::shared_ptr<const include_cleaner::PragmaIncludes>) override {
+        std::shared_ptr<const include_cleaner::PragmaIncludes>,
+        bool CommandIsReliable) override {
       if (BuildBefore)
         ASSERT_TRUE(UnblockPreamble.wait(timeoutSeconds(60)))
             << "Expected notification";
       BuildBefore = true;
     }
 
-    void onMainAST(PathRef File, ParsedAST &AST, PublishFn Publish) override {
+    void onMainAST(PathRef File, ParsedAST &AST, PublishFn Publish,
+                   bool CommandIsReliable) override {
       CB(AST);
     }
 
@@ -1565,7 +1569,8 @@ TEST_F(TUSchedulerTests, PreambleThrottle) {
         : Filenames(Filenames) {}
     void onPreambleAST(
         PathRef Path, llvm::StringRef Version, CapturedASTCtx,
-        std::shared_ptr<const include_cleaner::PragmaIncludes> PI) override {
+        std::shared_ptr<const include_cleaner::PragmaIncludes> PI,
+        bool CommandIsReliable) override {
       // Deliberately no synchronization.
       // The PreambleThrottler should serialize these calls, if not then tsan
       // will find a bug here.

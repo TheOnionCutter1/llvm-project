@@ -74,6 +74,19 @@ bool diagsContainErrors(const std::vector<Diag> &Diagnostics) {
   return false;
 }
 
+std::vector<SymbolInformation> workspaceSymbols(ClangdServer &Server,
+                                                llvm::StringRef Query) {
+  std::optional<llvm::Expected<std::vector<SymbolInformation>>> Result;
+  Notification Done;
+  Server.workspaceSymbols(Query, /*Limit=*/100,
+                          [&](llvm::Expected<std::vector<SymbolInformation>> R) {
+                            Result.emplace(std::move(R));
+                            Done.notify();
+                          });
+  Done.wait();
+  return llvm::cantFail(std::move(*Result));
+}
+
 class ErrorCheckingCallbacks : public ClangdServer::Callbacks {
 public:
   void onDiagnosticsReady(PathRef File, llvm::StringRef Version,
@@ -366,6 +379,83 @@ TEST(ClangdServerTest, RespectsConfig) {
   ASSERT_TRUE(bool(Result)) << Result.takeError();
   ASSERT_THAT(*Result, SizeIs(1));
   EXPECT_NE(Result->front().PreferredDeclaration.range, Example.range());
+}
+
+TEST(ClangdServerTest, SkipUnlistedSourcesInDynamicIndex) {
+  class ConfigProvider : public config::Provider {
+    std::vector<config::CompiledFragment>
+    getFragments(const config::Params &,
+                 config::DiagnosticCallback DC) const override {
+      config::Fragment F;
+      F.Index.UnlistedSources.emplace("Skip");
+      return {std::move(F).compile(DC)};
+    }
+  } CfgProvider;
+
+  auto Opts = ClangdServer::optsForTest();
+  Opts.BuildDynamicSymbolIndex = true;
+  Opts.ContextProvider =
+      ClangdServer::createConfiguredContextProvider(&CfgProvider, nullptr);
+  OverlayCDB CDB(/*Base=*/nullptr, /*FallbackFlags=*/{"-x", "c++"},
+                 CommandMangler::forTests());
+  MockFS FS;
+  ErrorCheckingCallbacks Diags;
+  ClangdServer Server(CDB, FS, Opts, &Diags);
+
+  const auto Listed = testPath("listed.cc");
+  const auto Unlisted = testPath("unlisted.cc");
+  tooling::CompileCommand Command;
+  Command.Directory = testRoot();
+  Command.Filename = Listed;
+  Command.CommandLine = {"clang++", "-x", "c++", Listed};
+  CDB.setCompileCommand(Listed, Command);
+  Command.Filename = Unlisted;
+  Command.CommandLine.back() = Unlisted;
+  CDB.setCompileCommand(Unlisted, Command);
+
+  runAddDocument(Server, Listed, "void listed_symbol() {}");
+  runAddDocument(Server, Unlisted, "void unlisted_symbol() {}");
+  EXPECT_THAT(workspaceSymbols(Server, "_symbol"),
+              UnorderedElementsAre(
+                  Field(&SymbolInformation::name, "listed_symbol"),
+                  Field(&SymbolInformation::name, "unlisted_symbol")));
+
+  // Losing the direct command makes this source unlisted. Its old main-file
+  // shard must be removed when it reparses.
+  CDB.setCompileCommand(Unlisted, std::nullopt);
+  Server.reparseOpenFilesIfNeeded([](llvm::StringRef) { return true; });
+  ASSERT_TRUE(Server.blockUntilIdleForTest());
+  EXPECT_THAT(workspaceSymbols(Server, "_symbol"),
+              ElementsAre(Field(&SymbolInformation::name, "listed_symbol")));
+
+  runAddDocument(Server, testPath("diagnostic.cc"), "int broken = ;");
+  EXPECT_TRUE(Diags.hadErrorInLastDiags());
+
+  // Headers remain eligible without a direct command. LangOptions identify
+  // this extensionless file as a header due to the fallback -x flag.
+  OverlayCDB HeaderCDB(/*Base=*/nullptr,
+                       /*FallbackFlags=*/{"-x", "c++-header"},
+                       CommandMangler::forTests());
+  ClangdServer HeaderServer(HeaderCDB, FS, Opts);
+  runAddDocument(HeaderServer, testPath("extensionless_header"),
+                 "void header_symbol() {}");
+  EXPECT_THAT(workspaceSymbols(HeaderServer, "header_symbol"),
+              ElementsAre(Field(&SymbolInformation::name, "header_symbol")));
+}
+
+TEST(ClangdServerTest, IndexesUnlistedSourcesByDefault) {
+  auto Opts = ClangdServer::optsForTest();
+  Opts.BuildDynamicSymbolIndex = true;
+  OverlayCDB CDB(/*Base=*/nullptr, /*FallbackFlags=*/{},
+                 CommandMangler::forTests());
+  MockFS FS;
+  ClangdServer Server(CDB, FS, Opts);
+
+  runAddDocument(Server, testPath("unlisted.cc"),
+                 "void default_unlisted_symbol() {}");
+  EXPECT_THAT(
+      workspaceSymbols(Server, "default_unlisted_symbol"),
+      ElementsAre(Field(&SymbolInformation::name, "default_unlisted_symbol")));
 }
 
 TEST(ClangdServerTest, PropagatesVersion) {

@@ -344,6 +344,16 @@ struct FragmentCompiler {
         Out.Apply.push_back(
             [Val](const Params &, Config &C) { C.Index.Background = *Val; });
     }
+    if (F.UnlistedSources) {
+      if (auto Val = compileEnum<Config::UnlistedSourcesPolicy>(
+                         "UnlistedSources", *F.UnlistedSources)
+                         .map("Build", Config::UnlistedSourcesPolicy::Build)
+                         .map("Skip", Config::UnlistedSourcesPolicy::Skip)
+                         .value())
+        Out.Apply.push_back([Val](const Params &, Config &C) {
+          C.Index.UnlistedSources = *Val;
+        });
+    }
     if (F.External)
       compile(std::move(**F.External), F.External->Range);
     if (F.StandardLibrary)

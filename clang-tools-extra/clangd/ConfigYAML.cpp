@@ -194,6 +194,9 @@ private:
     DictParser Dict("Index", this);
     Dict.handle("Background",
                 [&](Node &N) { F.Background = scalarValue(N, "Background"); });
+    Dict.handle("UnlistedSources", [&](Node &N) {
+      F.UnlistedSources = scalarValue(N, "UnlistedSources");
+    });
     Dict.handle("External", [&](Node &N) {
       Fragment::IndexBlock::ExternalBlock External;
       // External block can either be a mapping or a scalar value. Dispatch

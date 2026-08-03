@@ -58,6 +58,11 @@ infrastructure are described first, followed by tool-specific sections.
 
 ### Improvements to clangd
 
+- Added `Index.UnlistedSources` configuration. Setting it to `Skip` keeps open
+  source files with inferred or fallback compile commands out of the dynamic
+  index, while preserving diagnostics and other editor features for those
+  files.
+
 #### Inlay hints
 
 #### Diagnostics
@@ -141,4 +146,3 @@ infrastructure are described first, followed by tool-specific sections.
 ### Improvements to pp-trace
 
 ### Clang-tidy Visual Studio plugin
-
